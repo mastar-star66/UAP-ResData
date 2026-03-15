@@ -1,0 +1,38 @@
+{
+  "name": "UAP Research Database",
+  "short_name": "UAP DB",
+  "description": "Comprehensive analysis of anomalous aerial phenomena, non-human intelligence, propulsion technology, and the full longitudinal history of UAP encounters.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#000814",
+  "theme_color": "#00ffa3",
+  "orientation": "any",
+  "categories": ["education", "science", "research"],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Timeline",
+      "url": "./index.html#timeline",
+      "description": "Historical UAP chronology"
+    },
+    {
+      "name": "Entity Profiles",
+      "url": "./index.html#entities",
+      "description": "Non-human entity taxonomy"
+    }
+  ]
+}

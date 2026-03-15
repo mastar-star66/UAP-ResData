@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="theme-color" content="#00ffa3"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="UAP DB"/>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="apple-touch-icon" href="icon-192.png"/>
+  <link rel="icon" type="image/png" href="icon-192.png"/>
+  <title>UAP Research Database</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Exo+2:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:         #000814;
+      --panel:      rgba(0,16,36,0.88);
+      --green:      #00ffa3;
+      --cyan:       #00d4ff;
+      --orange:     #ff6b35;
+      --gold:       #ffd700;
+      --text:       #c8f0e8;
+      --muted:      #4a8a7a;
+      --dim:        #16352a;
+      --border:     rgba(0,255,163,0.2);
+      --border-dim: rgba(0,255,163,0.08);
+      --hud:        'Orbitron', sans-serif;
+      --body:       'Exo 2', sans-serif;
+      --mono:       'Share Tech Mono', monospace;
+      --safe-top:   env(safe-area-inset-top,0px);
+      --safe-bot:   env(safe-area-inset-bottom,0px);
+      --topbar-h:   54px;
+    }
+
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+    html { overflow-x:hidden; }
+    body {
+      overflow-x:hidden;
+      background:var(--bg);
+      color:var(--text);
+      font-family:var(--body);
+      font-weight:300;
+      font-size:15px;
+      line-height:1.75;
+      height:100dvh;
+      display:flex;
+      flex-direction:column;
+    }
+
+    img,canvas,iframe,video { max-width:100%; }
+
+    /* Scanline texture */
+    body::before {
+      content:'';
+      position:fixed; inset:0; z-index:0;
+      background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,255,163,0.012) 3px,rgba(0,255,163,0.012) 4px);
+      pointer-events:none;
+    }
+
+    #starfield { position:fixed; inset:0; z-index:0; pointer-events:none; }
+
+    /* ═══ INSTALL BANNER ═══ */
+    #install-banner {
+      position:fixed; top:0; left:0; right:0; z-index:9999;
+      display:none; align-items:center; gap:10px;
+      padding:10px 14px;
+      padding-top:calc(10px + var(--safe-top));
+      background:rgba(0,8,20,0.97);
+      border-bottom:1px solid var(--green);
+      box-shadow:0 0 24px rgba(0,255,163,0.2);
+      backdrop-filter:blur(14px);
+      animation:slideDown .4s cubic-bezier(.22,1,.36,1) both;
+    }
+    @keyframes slideDown { from{transform:translateY(-100%);opacity:0} to{transform:translateY(0);opacity:1} }
+    .b-icon { width:38px;height:38px;border-radius:8px;border:1px solid var(--green);overflow:hidden;flex-shrink:0; }
+    .b-icon img { width:100%;height:100%;object-fit:cover; }
+    .b-text { flex:1;min-width:0;overflow:hidden; }
+    .b-title { font-family:var(--hud);font-size:.63rem;font-weight:700;color:var(--green);letter-spacing:.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+    .b-sub   { font-family:var(--mono);font-size:.6rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+    .b-install { flex-shrink:0;background:linear-gradient(135deg,var(--green),var(--cyan));color:#000;border:none;padding:7px 13px;border-radius:4px;font-family:var(--hud);font-size:.58rem;font-weight:700;letter-spacing:.08em;cursor:pointer; }
+    .b-dismiss { flex-shrink:0;background:transparent;border:1px solid var(--border);color:var(--muted);width:28px;height:28px;border-radius:4px;font-size:.85rem;cursor:pointer;display:flex;align-items:center;justify-content:center; }
+
+    /* ═══ TOP BAR ═══ */
+    #topbar {
+      position:relative; z-index:100;
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      padding:0 14px;
+      height:var(--topbar-h);
+      padding-top:var(--safe-top);
+      height:calc(var(--topbar-h) + var(--safe-top));
+      background:rgba(0,6,18,0.95);
+      border-bottom:1px solid var(--border-dim);
+      backdrop-filter:blur(16px);
+      flex-shrink:0;
+    }
+
+    .logo { display:flex;align-items:center;gap:9px;text-decoration:none;flex-shrink:0; }
+    .logo svg { width:28px;height:28px;flex-shrink:0; }
+    .logo-text { font-family:var(--hud);font-size:.7rem;font-weight:900;letter-spacing:.14em;background:linear-gradient(135deg,var(--green),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;white-space:nowrap; }
+
+    /* Current section title in topbar */
+    #topbar-title { font-family:var(--hud);font-size:.6rem;font-weight:700;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+
+    /* Hamburger button */
+    #menu-btn {
+      flex-shrink:0;
+      background:transparent;
+      border:1px solid var(--border-dim);
+      color:var(--text);
+      width:38px;height:38px;
+      border-radius:6px;
+      cursor:pointer;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+      transition:border-color .2s;
+    }
+    #menu-btn:hover { border-color:var(--green); }
+    #menu-btn span { display:block;width:18px;height:1.5px;background:var(--green);border-radius:1px;transition:transform .25s,opacity .25s; }
+    #menu-btn.open span:nth-child(1) { transform:translateY(6.5px) rotate(45deg); }
+    #menu-btn.open span:nth-child(2) { opacity:0; }
+    #menu-btn.open span:nth-child(3) { transform:translateY(-6.5px) rotate(-45deg); }
+
+    /* ═══ DRAWER OVERLAY ═══ */
+    #drawer-overlay {
+      position:fixed;inset:0;z-index:200;
+      background:rgba(0,0,0,0);
+      pointer-events:none;
+      transition:background .3s;
+    }
+    #drawer-overlay.open { background:rgba(0,0,0,0.6);pointer-events:all; }
+
+    /* ═══ DRAWER PANEL ═══ */
+    #drawer {
+      position:fixed;
+      top:0; right:0; bottom:0;
+      width:min(300px, 85vw);
+      z-index:201;
+      background:rgba(0,8,22,0.98);
+      border-left:1px solid var(--border);
+      backdrop-filter:blur(20px);
+      transform:translateX(100%);
+      transition:transform .3s cubic-bezier(.22,1,.36,1);
+      display:flex; flex-direction:column;
+      overflow:hidden;
+    }
+    #drawer.open { transform:translateX(0); }
+
+    .drawer-head {
+      display:flex;align-items:center;justify-content:space-between;
+      padding:16px 18px;
+      padding-top:calc(16px + var(--safe-top));
+      border-bottom:1px solid var(--border-dim);
+      flex-shrink:0;
+    }
+    .drawer-head-title { font-family:var(--hud);font-size:.68rem;font-weight:900;color:var(--green);letter-spacing:.15em;text-transform:uppercase; }
+    .drawer-close {
+      background:transparent;border:1px solid var(--border-dim);color:var(--muted);
+      width:30px;height:30px;border-radius:4px;font-size:.9rem;cursor:pointer;
+      display:flex;align-items:center;justify-content:center;transition:border-color .2s,color .2s;
+    }
+    .drawer-close:hover { border-color:var(--orange);color:var(--orange); }
+
+    /* Search inside drawer */
+    .drawer-search {
+      padding:12px 14px;
+      border-bottom:1px solid var(--border-dim);
+      flex-shrink:0;
+      position:relative;
+      display:flex;align-items:center;
+    }
+    .drawer-search svg { position:absolute;left:24px;color:var(--muted);pointer-events:none; }
+    #search-input {
+      width:100%;
+      background:rgba(0,255,163,0.05);
+      border:1px solid var(--border-dim);
+      color:var(--text);
+      font-family:var(--mono);
+      font-size:.75rem;
+      padding:7px 10px 7px 30px;
+      border-radius:20px;
+      outline:none;
+      transition:border-color .2s;
+    }
+    #search-input:focus { border-color:var(--green); }
+    #search-input::placeholder { color:var(--dim); }
+
+    /* Nav list */
+    .drawer-nav { flex:1;overflow-y:auto;padding:8px 0 20px; }
+    .drawer-nav::-webkit-scrollbar { width:3px; }
+    .drawer-nav::-webkit-scrollbar-thumb { background:var(--green);border-radius:2px; }
+
+    .nav-section-label {
+      font-family:var(--hud);font-size:.48rem;font-weight:700;
+      color:var(--dim);letter-spacing:.18em;text-transform:uppercase;
+      padding:16px 18px 6px;
+    }
+    .nav-item {
+      display:flex;align-items:center;gap:12px;
+      padding:11px 18px;
+      cursor:pointer;
+      border:none;background:transparent;
+      width:100%;text-align:left;
+      color:var(--muted);
+      font-family:var(--body);font-size:.84rem;
+      transition:color .15s,background .15s;
+      border-left:3px solid transparent;
+    }
+    .nav-item .nav-ico { font-size:1.05rem;flex-shrink:0;width:22px;text-align:center; }
+    .nav-item .nav-num { font-family:var(--mono);font-size:.58rem;color:var(--dim);flex-shrink:0; }
+    .nav-item:hover { color:var(--text);background:rgba(0,255,163,0.04); }
+    .nav-item.active { color:var(--green);background:rgba(0,255,163,0.07);border-left-color:var(--green); }
+
+    /* ═══ PAGE CONTAINER ═══ */
+    #pages {
+      flex:1;
+      overflow:hidden;
+      position:relative;
+    }
+
+    /* Each page fills the container, hidden by default */
+    .page {
+      position:absolute;
+      inset:0;
+      overflow-y:auto;
+      overflow-x:hidden;
+      -webkit-overflow-scrolling:touch;
+      opacity:0;
+      pointer-events:none;
+      transform:translateY(12px);
+      transition:opacity .25s ease, transform .25s ease;
+      padding:24px 16px calc(24px + var(--safe-bot));
+    }
+    .page.active {
+      opacity:1;
+      pointer-events:all;
+      transform:translateY(0);
+    }
+    /* Scrollbar styling for pages */
+    .page::-webkit-scrollbar { width:4px; }
+    .page::-webkit-scrollbar-thumb { background:var(--green);border-radius:2px; }
+
+    /* ═══ TYPOGRAPHY & CONTENT ELEMENTS ═══ */
+    .page-header {
+      display:flex;align-items:flex-start;gap:12px;
+      margin-bottom:22px;
+      padding-bottom:16px;
+      border-bottom:1px solid var(--border-dim);
+      position:relative;
+    }
+    .page-header::after {
+      content:'';position:absolute;bottom:-1px;left:0;width:60px;height:1px;
+      background:var(--green);box-shadow:0 0 8px var(--green);
+    }
+    .page-num {
+      font-family:var(--hud);font-size:.56rem;font-weight:700;color:var(--green);
+      background:rgba(0,255,163,0.08);border:1px solid var(--border);
+      padding:3px 7px;border-radius:3px;letter-spacing:.1em;flex-shrink:0;margin-top:5px;
+    }
+    .page-title {
+      font-family:var(--hud);
+      font-size:clamp(.95rem,4vw,1.3rem);
+      font-weight:700;color:#fff;letter-spacing:.05em;line-height:1.25;
+      overflow-wrap:break-word;word-break:break-word;
+    }
+    .page-title .a { color:var(--green); }
+
+    .sub { font-family:var(--hud);font-size:clamp(.72rem,2.5vw,.88rem);font-weight:700;color:var(--cyan);letter-spacing:.07em;margin:24px 0 10px;padding-bottom:7px;border-bottom:1px solid var(--border-dim);overflow-wrap:break-word; }
+
+    p.prose { font-size:clamp(.82rem,2.2vw,.92rem);color:var(--text);line-height:1.8;margin-bottom:12px;overflow-wrap:break-word;word-break:break-word; }
+
+    .callout { border-left:3px solid var(--green);padding:10px 14px;background:rgba(0,255,163,0.04);border-radius:0 5px 5px 0;margin:14px 0;font-family:var(--mono);font-size:clamp(.68rem,2vw,.78rem);color:var(--muted);line-height:1.65;overflow-wrap:break-word; }
+    .callout.warn { border-color:var(--orange);background:rgba(255,107,53,0.04); }
+    .callout.cyan { border-color:var(--cyan);background:rgba(0,212,255,0.04); }
+
+    /* Panels */
+    .panel { background:var(--panel);border:1px solid var(--border-dim);border-radius:6px;padding:15px 14px;margin-bottom:13px;overflow:hidden;transition:border-color .2s; }
+    .panel:hover { border-color:var(--border); }
+    .panel.grey      { border-left:3px solid #90a0c0; }
+    .panel.nordic    { border-left:3px solid var(--gold); }
+    .panel.reptilian { border-left:3px solid #4dff88; }
+    .panel.insectoid { border-left:3px solid var(--cyan); }
+    .panel.hybrid    { border-left:3px solid #cc44ff; }
+
+    .panel-title { font-family:var(--hud);font-size:clamp(.66rem,2vw,.8rem);font-weight:700;color:var(--green);letter-spacing:.1em;text-transform:uppercase;margin-bottom:9px;display:flex;flex-wrap:wrap;align-items:center;gap:7px;overflow-wrap:break-word;word-break:break-word; }
+    .tag { font-size:.5rem;background:rgba(0,255,163,0.1);border:1px solid var(--border);padding:2px 7px;border-radius:20px;color:var(--muted);letter-spacing:.1em;white-space:nowrap; }
+
+    /* Entity stat grid */
+    .e-grid { display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-top:11px; }
+    @media(min-width:500px){ .e-grid{grid-template-columns:repeat(3,1fr);} }
+    .e-cell { background:rgba(0,255,163,0.04);border:1px solid var(--border-dim);border-radius:4px;padding:7px 9px;overflow:hidden; }
+    .e-key { font-family:var(--mono);font-size:.54rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px; }
+    .e-val { font-size:clamp(.68rem,2vw,.78rem);color:var(--text);font-weight:500;overflow-wrap:break-word;word-break:break-word; }
+
+    /* Tables */
+    .tbl { width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border-dim);border-radius:6px;margin:13px 0; }
+    table { width:100%;min-width:460px;border-collapse:collapse;font-family:var(--mono);font-size:clamp(.64rem,1.8vw,.74rem); }
+    thead tr { background:rgba(0,255,163,0.06); }
+    th { padding:8px 11px;text-align:left;font-family:var(--hud);font-size:.52rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--green);white-space:nowrap; }
+    td { padding:8px 11px;color:var(--text);border-bottom:1px solid var(--border-dim);vertical-align:top;line-height:1.5; }
+    tr:last-child td { border-bottom:none; }
+    tr:hover td { background:rgba(0,255,163,0.04); }
+
+    /* Timeline */
+    .timeline { position:relative;padding-left:22px;margin:10px 0; }
+    .timeline::before { content:'';position:absolute;left:4px;top:0;bottom:0;width:1px;background:linear-gradient(180deg,var(--green),transparent); }
+    .tl { position:relative;margin-bottom:20px;padding-left:6px; }
+    .tl::before { content:'';position:absolute;left:-18px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);border:2px solid var(--bg); }
+    .tl-date { font-family:var(--hud);font-size:.58rem;font-weight:700;color:var(--green);letter-spacing:.08em;margin-bottom:3px; }
+    .tl-event { font-size:clamp(.76rem,2.2vw,.86rem);color:var(--text);line-height:1.65;overflow-wrap:break-word; }
+    .tl-loc { font-family:var(--mono);font-size:.64rem;color:var(--muted);margin-top:3px; }
+
+    /* Tech cards */
+    .tech-grid { display:grid;grid-template-columns:1fr;gap:10px;margin:12px 0; }
+    @media(min-width:480px){ .tech-grid{grid-template-columns:repeat(2,1fr);} }
+    .tc { background:var(--panel);border:1px solid var(--border-dim);border-radius:6px;padding:13px 12px;overflow:hidden;transition:border-color .2s; }
+    .tc:hover { border-color:var(--cyan); }
+    .tc-icon { font-size:1.4rem;margin-bottom:7px; }
+    .tc-name { font-family:var(--hud);font-size:clamp(.6rem,2vw,.71rem);font-weight:700;color:var(--cyan);letter-spacing:.08em;margin-bottom:5px;overflow-wrap:break-word; }
+    .tc-desc { font-size:clamp(.68rem,2vw,.77rem);color:var(--muted);line-height:1.6;overflow-wrap:break-word; }
+
+    /* Hero stats */
+    .stat-grid { display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:18px 0; }
+    @media(min-width:440px){ .stat-grid{grid-template-columns:repeat(3,1fr);} }
+    @media(min-width:680px){ .stat-grid{grid-template-columns:repeat(5,1fr);} }
+    .stat { background:var(--panel);border:1px solid var(--border-dim);border-radius:6px;padding:11px 8px;text-align:center; }
+    .stat-v { display:block;font-family:var(--hud);font-size:clamp(1rem,3vw,1.4rem);font-weight:700;color:var(--green); }
+    .stat-l { display:block;font-family:var(--mono);font-size:.54rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:3px; }
+
+    /* Badge */
+    .badge { display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:.6rem;color:var(--green);border:1px solid var(--border);padding:4px 12px;border-radius:20px;margin-bottom:16px;letter-spacing:.1em;animation:glow 3s ease-in-out infinite; }
+    @keyframes glow { 0%,100%{box-shadow:0 0 6px rgba(0,255,163,.15)} 50%{box-shadow:0 0 16px rgba(0,255,163,.4)} }
+    .dot { width:5px;height:5px;border-radius:50%;background:var(--green);animation:blink 1.4s step-end infinite; }
+    @keyframes blink { 50%{opacity:0} }
+
+    /* Notes */
+    .notes-box { background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:15px 14px;margin-top:12px; }
+    .notes-head { font-family:var(--hud);font-size:.65rem;font-weight:700;color:var(--green);letter-spacing:.12em;text-transform:uppercase;margin-bottom:9px;display:flex;align-items:center;gap:10px;flex-wrap:wrap; }
+    .save-ind { font-family:var(--mono);font-size:.58rem;color:var(--muted);font-weight:400;transition:color .3s; }
+    .save-ind.saved { color:var(--green); }
+    #notes-ta { width:100%;min-height:160px;background:rgba(0,0,0,.45);border:1px solid var(--border-dim);border-radius:4px;color:var(--text);font-family:var(--mono);font-size:clamp(.72rem,2vw,.8rem);line-height:1.7;padding:10px 12px;resize:vertical;outline:none;transition:border-color .2s; }
+    #notes-ta:focus { border-color:var(--green); }
+    .notes-btns { display:flex;justify-content:flex-end;gap:8px;margin-top:8px;flex-wrap:wrap; }
+    .btn-g { background:transparent;border:1px solid var(--border-dim);color:var(--muted);padding:6px 13px;border-radius:4px;font-family:var(--mono);font-size:.68rem;cursor:pointer;transition:border-color .2s,color .2s; }
+    .btn-g:hover { border-color:var(--orange);color:var(--orange); }
+    .btn-p { background:rgba(0,255,163,.1);border:1px solid var(--green);color:var(--green);padding:6px 15px;border-radius:4px;font-family:var(--mono);font-size:.68rem;cursor:pointer;transition:background .2s; }
+    .btn-p:hover { background:rgba(0,255,163,.2); }
+    .bm-btn { display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:.6rem;color:var(--muted);background:transparent;border:1px solid var(--border-dim);padding:4px 10px;border-radius:20px;cursor:pointer;transition:color .2s,border-color .2s;margin-top:10px; }
+    .bm-btn:hover,.bm-btn.on { color:var(--gold);border-color:var(--gold); }
+    .bm-item { display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--panel);border:1px solid var(--border-dim);border-radius:4px;margin-bottom:7px; }
+    .bm-item span { flex:1;font-size:.8rem;color:var(--text);overflow-wrap:break-word;min-width:0; }
+    .bm-item button { background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:.7rem;padding:2px 5px;flex-shrink:0; }
+    .bm-item a { font-family:var(--mono);font-size:.68rem;color:var(--cyan);text-decoration:none;cursor:pointer;flex-shrink:0; }
+
+    /* Search highlight */
+    mark.hl { background:rgba(0,255,163,.28);color:#fff;border-radius:2px;padding:0 2px; }
+
+    /* Toast */
+    #toast {
+      position:fixed;bottom:calc(16px + var(--safe-bot));left:50%;
+      transform:translateX(-50%) translateY(20px);opacity:0;
+      background:rgba(0,12,28,.97);border:1px solid var(--green);color:var(--green);
+      font-family:var(--mono);font-size:.74rem;padding:9px 16px;border-radius:6px;
+      box-shadow:0 0 20px rgba(0,255,163,.25);z-index:9000;pointer-events:none;
+      transition:transform .25s,opacity .25s;white-space:nowrap;
+      max-width:calc(100vw - 28px);overflow:hidden;text-overflow:ellipsis;
+    }
+    #toast.show { opacity:1;transform:translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+<canvas id="starfield"></canvas>
+
+<!-- ══ INSTALL BANNER ══ -->
+<div id="install-banner" role="banner">
+  <div class="b-icon"><img src="icon-192.png" alt=""/></div>
+  <div class="b-text">
+    <div class="b-title">UAP Research Database</div>
+    <div class="b-sub">Install for offline access</div>
+  </div>
+  <button class="b-install" id="btn-install">⬇ Install</button>
+  <button class="b-dismiss" id="btn-dismiss" aria-label="Dismiss">✕</button>
+</div>
+
+<!-- ══ TOP BAR ══ -->
+<header id="topbar">
+  <a href="#" class="logo" onclick="return false">
+    <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <polygon points="14,1 25,7.5 25,20.5 14,27 3,20.5 3,7.5" fill="rgba(0,255,163,0.07)" stroke="#00ffa3" stroke-width="1.1"/>
+      <ellipse cx="14" cy="16" rx="7.5" ry="2.8" fill="rgba(0,212,255,0.55)" stroke="#00d4ff" stroke-width="0.7"/>
+      <ellipse cx="14" cy="13.5" rx="3.8" ry="3" fill="rgba(0,255,163,0.45)" stroke="#00ffa3" stroke-width="0.7"/>
+      <circle cx="9.5" cy="16" r=".9" fill="#ff6b35"/>
+      <circle cx="14"  cy="17.5" r=".9" fill="#00ffa3"/>
+      <circle cx="18.5" cy="16" r=".9" fill="#ffd700"/>
+    </svg>
+    <span class="logo-text">UAP&nbsp;DATABASE</span>
+  </a>
+  <span id="topbar-title"></span>
+  <button id="menu-btn" aria-label="Open navigation menu">
+    <span></span><span></span><span></span>
+  </button>
+</header>
+
+<!-- ══ DRAWER OVERLAY ══ -->
+<div id="drawer-overlay"></div>
+
+<!-- ══ DRAWER ══ -->
+<nav id="drawer" aria-label="Section navigation">
+  <div class="drawer-head">
+    <span class="drawer-head-title">Navigation</span>
+    <button class="drawer-close" id="drawer-close" aria-label="Close menu">✕</button>
+  </div>
+  <div class="drawer-search">
+    <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input type="search" id="search-input" placeholder="Search all sections…" aria-label="Search"/>
+  </div>
+  <div class="drawer-nav">
+    <div class="nav-section-label">Overview</div>
+    <button class="nav-item" data-page="overview"><span class="nav-ico">◈</span><span class="nav-num">01</span>Mission Brief</button>
+
+    <div class="nav-section-label">Chronology</div>
+    <button class="nav-item" data-page="timeline"><span class="nav-ico">⌛</span><span class="nav-num">02</span>Full Timeline</button>
+
+    <div class="nav-section-label">Intelligence</div>
+    <button class="nav-item" data-page="entities"><span class="nav-ico">👁</span><span class="nav-num">03</span>Entity Taxonomy</button>
+    <button class="nav-item" data-page="propulsion"><span class="nav-ico">⚛</span><span class="nav-num">04</span>Propulsion &amp; Technology</button>
+
+    <div class="nav-section-label">Patterns</div>
+    <button class="nav-item" data-page="geospatial"><span class="nav-ico">⬡</span><span class="nav-num">05</span>Geospatial Patterns</button>
+    <button class="nav-item" data-page="teleology"><span class="nav-ico">◎</span><span class="nav-num">06</span>Teleology &amp; Motives</button>
+
+    <div class="nav-section-label">Research</div>
+    <button class="nav-item" data-page="databases"><span class="nav-ico">⬛</span><span class="nav-num">07</span>Databases &amp; Archives</button>
+    <button class="nav-item" data-page="conclusion"><span class="nav-ico">◇</span><span class="nav-num">08</span>Concluding Analysis</button>
+
+    <div class="nav-section-label">Personal</div>
+    <button class="nav-item" data-page="notes"><span class="nav-ico">✎</span><span class="nav-num">09</span>Field Notes &amp; Bookmarks</button>
+  </div>
+</nav>
+
+<!-- ══ PAGES ══ -->
+<main id="pages">
+
+  <!-- ── 01 OVERVIEW ── -->
+  <section class="page" id="page-overview" data-title="Mission Brief">
+    <div class="page-header">
+      <span class="page-num">01</span>
+      <h1 class="page-title">Mission <span class="a">Brief</span></h1>
+    </div>
+    <div class="badge"><span class="dot"></span>LIVE RESEARCH DATABASE</div>
+    <div class="stat-grid">
+      <div class="stat"><span class="stat-v">12,618</span><span class="stat-l">Blue Book Reports</span></div>
+      <div class="stat"><span class="stat-v">250+</span><span class="stat-l">Primary Sources</span></div>
+      <div class="stat"><span class="stat-v">1,600+</span><span class="stat-l">AARO Cases</span></div>
+      <div class="stat"><span class="stat-v">3,500</span><span class="stat-l">Years Documented</span></div>
+      <div class="stat"><span class="stat-v">73%</span><span class="stat-l">Grey Reports (US)</span></div>
+    </div>
+    <p class="prose">The presence of unidentified anomalous phenomena (UAP) and reports of non-human intelligence (NHI) represent a persistent, global occurrence spanning the entirety of recorded human history — from antiquity through the modern digital age. Scientific and military investigations, including Project Blue Book and the contemporary All-domain Anomaly Resolution Office (AARO), have documented thousands of incidents suggesting the operation of technologies that far exceed current human capabilities in aerodynamics, propulsion, and material science.</p>
+    <p class="prose">This database provides a multidisciplinary evaluation of the historical record, the biological profiles of reported entities, the physics of observed propulsion systems, and the geospatial patterns of their activity — drawing on a corpus of over 250 primary and secondary research sources. Use the menu (top right) to navigate between sections.</p>
+    <div class="callout cyan">"The evidence suggests that the presence of non-human intelligence and advanced technology on Earth is a structural constant of human history — not an anomaly of the modern aerospace age." — Synthesis of longitudinal analysis</div>
+    <button class="bm-btn" data-bm="overview">☆ Bookmark</button>
+  </section>
+
+  <!-- ── 02 TIMELINE ── -->
+  <section class="page" id="page-timeline" data-title="Longitudinal Chronology">
+    <div class="page-header">
+      <span class="page-num">02</span>
+      <h1 class="page-title">Longitudinal <span class="a">Chronology</span></h1>
+    </div>
+    <p class="prose">Historical documentation of anomalous aerial objects demonstrates that these phenomena are not a byproduct of the modern aerospace age. The recurring characteristics — luminosity, high-speed silent maneuvers, disc or shield morphology — remain consistent across 35 centuries of independent observation recorded under the conceptual frameworks of each era.</p>
+
+    <h2 class="sub">02.1 — Ancient &amp; Classical Records (1500 B.C. – A.D. 100)</h2>
+    <p class="prose">The earliest documented instances were interpreted as divine manifestations or celestial omens. These accounts frequently include multi-sensory details — olfactory, tactical, emotional — that distinguish them from purely astronomical observations.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Date</th><th>Location</th><th>Description</th><th>Notable Detail</th></tr></thead>
+        <tbody>
+          <tr><td>1,500 B.C.</td><td>Egypt</td><td>Circles of fire and flying discs observed for several days during the reign of Thutmose III</td><td>Multi-sensory: "foul-smelling." Military scribes filed a formal record.</td></tr>
+          <tr><td>592 B.C.</td><td>Chaldea</td><td>Complex "wheel" structure descending near the Chebar River, described by Ezekiel</td><td>"Wheels within wheels" with crystalline appearance; living creatures visible inside</td></tr>
+          <tr><td>329 B.C.</td><td>Central Asia</td><td>Two "great silver shields" spitting fire, repeatedly diving at Alexander the Great's army</td><td>Caused war elephants and cavalry to panic. Alexander delayed the river crossing.</td></tr>
+          <tr><td>218 B.C.</td><td>Italy</td><td>Glowing phantom ships appearing in the sky, recorded by the Roman historian Livy</td><td>Multiple independent Roman witnesses; described as "gleaming"</td></tr>
+          <tr><td>90 B.C.</td><td>Spoletum</td><td>A golden globe of fire fell, grew to the size of the moon, then reversed and ascended</td><td>Recorded by Pliny the Elder. The ascending trajectory was considered anomalous.</td></tr>
+          <tr><td>73 B.C.</td><td>Phrygia</td><td>A flame-like "wine-jar" shaped body fell between two opposing armies on a battlefield</td><td>Witnessed simultaneously by both sides — an unusual level of cross-confirmation.</td></tr>
+          <tr><td>A.D. 65</td><td>Judaea</td><td>Chariots and armies seen moving through clouds above Jerusalem</td><td>Recorded by Josephus. Multiple independent witnesses during the siege period.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="sub">02.2 — Medieval &amp; Early Modern Era (A.D. 740 – 1897)</h2>
+    <p class="prose">The medieval and early modern periods produced some of the best-documented mass sightings in pre-industrial history, recorded in city annals, illustrated broadsheets, and clerical records.</p>
+    <div class="timeline">
+      <div class="tl"><div class="tl-date">A.D. 740</div><div class="tl-event">Multiple Irish annals record "ships with their crews" moving through the air. The concept of piloted aerial craft was already embedded in the medieval mind.</div><div class="tl-loc">📍 Ireland</div></div>
+      <div class="tl"><div class="tl-date">April 14, 1561</div><div class="tl-event">Residents of Nuremberg witness a mass aerial engagement involving hundreds of spheres, cylinders, and crosses. The event culminates with a large black spear-shaped object crashing outside the city walls. Documented in contemporary illustrated broadsheets printed for public distribution.</div><div class="tl-loc">📍 Nuremberg, Holy Roman Empire</div></div>
+      <div class="tl"><div class="tl-date">1566</div><div class="tl-event">Major mass sighting in Basel: spherical objects emerge from the direction of the sun and conduct erratic maneuvers over the city. Multiple independent Swiss accounts corroborate the event.</div><div class="tl-loc">📍 Basel, Switzerland</div></div>
+      <div class="tl"><div class="tl-date">October 11, 1492</div><div class="tl-event">Christopher Columbus and crew aboard the Santa Maria report a "glowing, pulsing light" moving up and down in the distance — four hours before land was sighted. Personally logged in Columbus's journal.</div><div class="tl-loc">📍 Atlantic Ocean, near the Bahamas</div></div>
+      <div class="tl"><div class="tl-date">1896–1897</div><div class="tl-event">The first American "airship" wave. Thousands of witnesses report structured objects with powerful searchlights moving against prevailing winds — capabilities that exceeded the primitive gas dirigibles of the era.</div><div class="tl-loc">📍 United States (Midwest through Pacific Coast)</div></div>
+    </div>
+
+    <h2 class="sub">02.3 — The Modern Paradigm Shift (1940–Present)</h2>
+    <div class="timeline">
+      <div class="tl"><div class="tl-date">1940–1945</div><div class="tl-event">Allied and Axis pilots independently report "foo fighters" — small glowing orbs following aircraft at high speed through combat zones. Neither side could shoot them down or explain them. Reports were suppressed until after the war ended.</div><div class="tl-loc">📍 European and Pacific Theaters of War</div></div>
+      <div class="tl"><div class="tl-date">June 24, 1947</div><div class="tl-event">Pilot Kenneth Arnold sights nine objects near Mount Rainier moving in a way he described as "skipping like saucers" — misquoted by the press as "flying saucers," a term that became permanent. The modern UAP era begins in public consciousness.</div><div class="tl-loc">📍 Mount Rainier, Washington, USA</div></div>
+      <div class="tl"><div class="tl-date">July 1947</div><div class="tl-event">The Roswell incident: the U.S. Army Air Force issues a press release announcing recovery of a "flying disc." The release is retracted within 24 hours. Decades of testimony from military personnel describe non-human biological entities recovered from the site.</div><div class="tl-loc">📍 Roswell, New Mexico, USA</div></div>
+      <div class="tl"><div class="tl-date">1952–1969</div><div class="tl-event">Project Blue Book processes 12,618 UAP reports. Of these, 701 remain officially "unidentified" — approximately 5.5% of all cases. The project is closed without public resolution after the politically criticized Condon Committee recommends discontinuation.</div><div class="tl-loc">📍 Wright-Patterson Air Force Base, Ohio</div></div>
+      <div class="tl"><div class="tl-date">November 14, 2004</div><div class="tl-event">USS Nimitz encounters a "Tic-Tac" shaped object off Baja California. Commander David Fravor observes the craft execute physically impossible maneuvers. FLIR infrared footage is captured and later officially released by the Department of Defense — the first official authentication of UAP footage.</div><div class="tl-loc">📍 Pacific Ocean, off Baja California</div></div>
+      <div class="tl"><div class="tl-date">2021</div><div class="tl-event">The ODNI releases the first public UAP report to Congress, acknowledging 144 documented incidents between 2004–2021. AARO is subsequently established as the permanent U.S. government UAP investigation office.</div><div class="tl-loc">📍 Washington D.C., USA</div></div>
+      <div class="tl"><div class="tl-date">May 2023 – June 2024</div><div class="tl-event">AARO receives 757 new UAP reports — the majority from military pilots with advanced multi-spectrum sensor suites. The accelerating rate of official reporting marks a qualitatively new phase of institutional transparency.</div><div class="tl-loc">📍 Global Military Airspace</div></div>
+    </div>
+    <button class="bm-btn" data-bm="timeline">☆ Bookmark</button>
+  </section>
+
+  <!-- ── 03 ENTITIES ── -->
+  <section class="page" id="page-entities" data-title="Entity Taxonomy">
+    <div class="page-header">
+      <span class="page-num">03</span>
+      <h1 class="page-title">Entity <span class="a">Taxonomy</span></h1>
+    </div>
+    <p class="prose">Analysis of thousands of encounter reports identifies a finite set of recurring biological and psychological profiles. Their cross-cultural consistency across decades and continents strongly suggests an underlying objective core. Five primary archetypes dominate the global literature.</p>
+
+    <div class="panel grey">
+      <div class="panel-title">Grey Entities <span class="tag">ZETA RETICULANS</span></div>
+      <p class="prose">The most prevalent type in modern ufology, appearing in ~73% of US abduction cases. Characterized by a clinical, emotionless demeanor — described as "technicians" within a larger operational hierarchy. They almost never act with individual will; they appear to follow coordinated programs.</p>
+      <div class="e-grid">
+        <div class="e-cell"><div class="e-key">Height</div><div class="e-val">3 – 5 feet</div></div>
+        <div class="e-cell"><div class="e-key">Skin</div><div class="e-val">Pale grey, smooth, hairless</div></div>
+        <div class="e-cell"><div class="e-key">Eyes</div><div class="e-val">Large, black, almond-shaped; no iris or pupil</div></div>
+        <div class="e-cell"><div class="e-key">Communication</div><div class="e-val">Exclusively telepathic</div></div>
+        <div class="e-cell"><div class="e-key">Stellar Origin</div><div class="e-val">Zeta Reticuli binary star system</div></div>
+        <div class="e-cell"><div class="e-key">Ability</div><div class="e-val">"Staring" technique induces paralysis or hallucination</div></div>
+      </div>
+      <p class="prose" style="margin-top:10px;">The Zeta Reticuli link was first derived from a star map drawn from memory by Betty Hill following her 1961 abduction, later analyzed by astronomer Marjorie Fish who found a convincing positional match. They lack external ears and noses, with only small orifices, and their mouths are minimal slits that rarely open during communication.</p>
+    </div>
+
+    <div class="panel nordic">
+      <div class="panel-title">Nordic Entities <span class="tag">TALL WHITES · PLEIADIANS</span></div>
+      <p class="prose">A markedly different archetype — humanoid, warm, and consistently associated with spiritual guidance and interstellar diplomacy. Unlike Greys, they are emotionally resonant and explicitly benevolent in stated intentions. Their accounts involve philosophical conversations and warnings about human self-destruction rather than medical procedures.</p>
+      <div class="e-grid">
+        <div class="e-cell"><div class="e-key">Height</div><div class="e-val">6 – 7 feet</div></div>
+        <div class="e-cell"><div class="e-key">Appearance</div><div class="e-val">Humanoid; described as "Scandinavian"</div></div>
+        <div class="e-cell"><div class="e-key">Hair / Eyes</div><div class="e-val">Long blond hair / blue or green eyes</div></div>
+        <div class="e-cell"><div class="e-key">Communication</div><div class="e-val">Telepathic + melodic vocal tone</div></div>
+        <div class="e-cell"><div class="e-key">Stellar Origin</div><div class="e-val">Pleiades (planet Erra)</div></div>
+        <div class="e-cell"><div class="e-key">Claimed Role</div><div class="e-val">Emissaries of a "Galactic Federation"</div></div>
+      </div>
+      <p class="prose" style="margin-top:10px;">Notable contactees include George Adamski (1950s) and Billy Meier (1970s onward), both of whom produced photographic evidence still under forensic analysis. Nordics dominate European contact reports, particularly in Scandinavian and Latin American cases.</p>
+    </div>
+
+    <div class="panel reptilian">
+      <div class="panel-title">Reptilian Entities <span class="tag">DRACONIANS · ARCHONS</span></div>
+      <p class="prose">Reptilian lore appears independently in ancient mythology across cultures with no apparent historical cross-contamination — Sumerian, Mesoamerican, Hindu, Aboriginal Australian, and West African traditions all describe powerful reptilian beings with cosmic authority over human affairs. In modern accounts they are described as manipulative, strategically intelligent, and having a relationship with Earth predating modern civilization.</p>
+      <div class="e-grid">
+        <div class="e-cell"><div class="e-key">Height</div><div class="e-val">6 – 8 feet</div></div>
+        <div class="e-cell"><div class="e-key">Appearance</div><div class="e-val">Bipedal; scaly skin; slitted vertical pupils</div></div>
+        <div class="e-cell"><div class="e-key">Abilities</div><div class="e-val">Shapeshifting; advanced mind control</div></div>
+        <div class="e-cell"><div class="e-key">Alleged Role</div><div class="e-val">Manipulation of human power structures</div></div>
+        <div class="e-cell"><div class="e-key">Stellar Origin</div><div class="e-val">Draco constellation (Alpha Draconis) / Orion</div></div>
+        <div class="e-cell"><div class="e-key">Conflict</div><div class="e-val">Adversarial relationship with Nordic species</div></div>
+      </div>
+    </div>
+
+    <div class="panel insectoid">
+      <div class="panel-title">Insectoid Entities <span class="tag">MANTIS TYPES</span></div>
+      <p class="prose">Mantis-type beings appear as apparent supervisors of Grey activity — the senior presence rather than hands-on technicians. They rarely perform physical procedures, instead observing and directing at a higher cognitive level. Their independent appearance in reports from North America, Europe, Australia, and South Africa with no cultural cross-contamination is analytically significant.</p>
+      <div class="e-grid">
+        <div class="e-cell"><div class="e-key">Height</div><div class="e-val">5 – 7 feet</div></div>
+        <div class="e-cell"><div class="e-key">Appearance</div><div class="e-val">Praying mantis morphology; elongated triangular head</div></div>
+        <div class="e-cell"><div class="e-key">Role</div><div class="e-val">Supervisory / overseer above Greys</div></div>
+        <div class="e-cell"><div class="e-key">Behavior</div><div class="e-val">Primarily observational; rarely interventionary</div></div>
+        <div class="e-cell"><div class="e-key">Communication</div><div class="e-val">Telepathic; more nuanced than Grey contact</div></div>
+        <div class="e-cell"><div class="e-key">Distribution</div><div class="e-val">North America, Europe, Australia, South Africa</div></div>
+      </div>
+    </div>
+
+    <div class="panel hybrid">
+      <div class="panel-title">Hybrid Program Entities <span class="tag">HUMAN-NHI HYBRIDIZATION</span></div>
+      <p class="prose">Beings combining human and Grey physiological characteristics — thinner frames, larger and darker eyes than human norms, reduced emotional expression. The "hybridization program" hypothesis, developed by researchers Jacobs Ph.D. and Hopkins through thousands of independent regression sessions, proposes a multi-generational genetic project. Abductees frequently report being shown hybrid children and instructed to interact with them.</p>
+      <div class="e-grid">
+        <div class="e-cell"><div class="e-key">Appearance</div><div class="e-val">Blended human and Grey features</div></div>
+        <div class="e-cell"><div class="e-key">Proposed Purpose</div><div class="e-val">Multi-generational genetic integration</div></div>
+        <div class="e-cell"><div class="e-key">Key Researchers</div><div class="e-val">David Jacobs Ph.D., Budd Hopkins, John Mack M.D.</div></div>
+        <div class="e-cell"><div class="e-key">Evidence Base</div><div class="e-val">Thousands of independent hypnotic regression sessions with consistent cross-subject themes</div></div>
+      </div>
+    </div>
+    <button class="bm-btn" data-bm="entities">☆ Bookmark</button>
+  </section>
+
+  <!-- ── 04 PROPULSION ── -->
+  <section class="page" id="page-propulsion" data-title="Propulsion & Technology">
+    <div class="page-header">
+      <span class="page-num">04</span>
+      <h1 class="page-title">Propulsion &amp; <span class="a">Technology</span></h1>
+    </div>
+    <p class="prose">The performance envelope of documented UAP exceeds the aerodynamic and thermodynamic limits of any known human technology by orders of magnitude. Military sensor data from the 2004 USS Nimitz and 2015 USS Theodore Roosevelt incidents document objects executing maneuvers generating hundreds of G's — instantly fatal to any biological occupant under conventional inertia. This implies inertial dampening or field-effect propulsion that locally modifies spacetime geometry around the vehicle.</p>
+    <div class="callout warn">The "Tic-Tac" object observed by USS Nimitz in 2004 accelerated from 80,000 feet to sea level in under one second — approximately 46,000 G's — then vanished simultaneously from both visual and radar observation. No known aerospace vehicle, including classified programs, can approach this performance profile.</div>
+
+    <div class="tech-grid">
+      <div class="tc"><div class="tc-icon">⚛️</div><div class="tc-name">Antigravity Field Propulsion</div><div class="tc-desc">Manipulation of local gravitational field gradients to achieve lift and directional thrust without aerodynamic surfaces, exhaust, or visible reaction mass. Consistent with observed hover-without-rotor behavior.</div></div>
+      <div class="tc"><div class="tc-icon">🌀</div><div class="tc-name">Space-Time Metric Engineering</div><div class="tc-desc">An Alcubierre-type mechanism: compressing spacetime ahead while expanding it behind the vehicle. The craft is technically stationary within its own metric bubble — no shock wave is produced.</div></div>
+      <div class="tc"><div class="tc-icon">🔮</div><div class="tc-name">Inertial Dampening Systems</div><div class="tc-desc">Technology that decouples the vehicle's mass from its inertial reference frame — allowing extreme acceleration without imposing any G-forces on occupants or the craft's internal structure.</div></div>
+      <div class="tc"><div class="tc-icon">💧</div><div class="tc-name">Transmedium Capability</div><div class="tc-desc">Documented ability to transition fluidly between air, water, and near-space without structural modification or observable propulsion mode change. Multiple Navy sonar contacts confirm craft entering and exiting the ocean at full speed.</div></div>
+      <div class="tc"><div class="tc-icon">⚡</div><div class="tc-name">Electromagnetic Manipulation</div><div class="tc-desc">Consistent association with EM disruption across all eras: engine failures, compass interference, radio blackouts, scorched earth beneath hovering craft. Suggests both a propulsion field byproduct and a deployed defense mechanism.</div></div>
+      <div class="tc"><div class="tc-icon">🌐</div><div class="tc-name">Selective Observability</div><div class="tc-desc">Objects visible on infrared but not optical sensors, or on radar but not visually. This implies controlled manipulation of the electromagnetic spectrum across multiple wavelength bands simultaneously — not passive stealth.</div></div>
+    </div>
+
+    <p class="prose">The U.S. government's Advanced Aerospace Threat Identification Program (AATIP), funded from 2007 to 2012 under a classified $22 million budget, produced multiple theoretical papers on these propulsion concepts — including work on traversable wormholes, negative energy generation, and high-frequency gravitational wave manipulation. These papers confirm that official scientific resources were directed at reverse-engineering observed capabilities from military sensor data.</p>
+    <button class="bm-btn" data-bm="propulsion">☆ Bookmark</button>
+  </section>
+
+  <!-- ── 05 GEOSPATIAL ── -->
+  <section class="page" id="page-geospatial" data-title="Geospatial Activity Patterns">
+    <div class="page-header">
+      <span class="page-num">05</span>
+      <h1 class="page-title">Geospatial <span class="a">Activity Patterns</span></h1>
+    </div>
+    <p class="prose">Mapping UAP incidents against geographic and strategic infrastructure reveals non-random clustering that implies strategic intelligence behind the activity distribution. The most consistent correlation across seven decades is the association with nuclear infrastructure. Former USAF officers testified before Congress that objects interfaced directly with Minuteman ICBM launch control systems at Malmstrom Air Force Base, temporarily disabling multiple missiles simultaneously.</p>
+
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Region</th><th>Craft Types</th><th>Strategic Asset</th><th>Activity</th></tr></thead>
+        <tbody>
+          <tr><td>Southeast United States</td><td>Orbs, Triangles</td><td>Navy Carrier Strike Groups</td><td>🔴 High</td></tr>
+          <tr><td>US Midwest</td><td>Discs, Lights</td><td>ICBM Silos / Nuclear Infrastructure</td><td>🔴 High</td></tr>
+          <tr><td>Pacific Northwest</td><td>Cylinders, Tic-Tacs</td><td>Air Force Bases / Advanced Sensors</td><td>🟡 Moderate–High</td></tr>
+          <tr><td>Middle East</td><td>Luminous Orbs</td><td>US Military Forward Operating Positions</td><td>🟡 Moderate</td></tr>
+          <tr><td>Northeast Asia</td><td>Varied</td><td>US Military Presence / N. Korean Nuclear Sites</td><td>🟡 Moderate</td></tr>
+          <tr><td>Hessdalen Valley, Norway</td><td>Plasma orbs, structured lights</td><td>Long-term hotspot; no clear military link identified</td><td>🟢 Persistent</td></tr>
+          <tr><td>Skinwalker Ranch, Utah</td><td>Multi-type + parapsychological events</td><td>Alleged interdimensional transition site</td><td>🟢 Persistent</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="prose">The Nuclear Regulatory Commission has received numerous reports near civilian power plants and weapons storage facilities — disc-shaped objects executing clearly intelligent flight paths that cannot be attributed to drones or atmospheric phenomena. Hessdalen Valley has been under continuous scientific monitoring since 1998 by Project Hessdalen, capturing plasma phenomena on cameras and radar with no consensus explanation reached.</p>
+
+    <div class="panel">
+      <div class="panel-title">Interstellar Objects — The Mothership Hypothesis</div>
+      <p class="prose">1I/'Oumuamua (2017) exhibited non-gravitational acceleration with no detectable outgassing — leading Harvard astrophysicist Avi Loeb to formally propose it could be an artificial thin light sail. 3I/ATLAS (2025) traveled at 245,000 km/h on a hyperbolic trajectory with similarly anomalous acceleration. Loeb's Galileo Project is conducting systematic scientific analysis of such objects as potential artificial probes from distant civilizations.</p>
+      <div class="e-grid">
+        <div class="e-cell"><div class="e-key">Object</div><div class="e-val">1I/'Oumuamua (2017)</div></div>
+        <div class="e-cell"><div class="e-key">Anomaly</div><div class="e-val">Non-gravitational acceleration; no outgassing</div></div>
+        <div class="e-cell"><div class="e-key">3I/ATLAS Speed</div><div class="e-val">245,000 km/h hyperbolic (2025)</div></div>
+        <div class="e-cell"><div class="e-key">Loeb Hypothesis</div><div class="e-val">Artificial probe from advanced civilization</div></div>
+      </div>
+    </div>
+    <button class="bm-btn" data-bm="geospatial">☆ Bookmark</button>
+  </section>
+
+  <!-- ── 06 TELEOLOGY ── -->
+  <section class="page" id="page-teleology" data-title="Teleology & Motives">
+    <div class="page-header">
+      <span class="page-num">06</span>
+      <h1 class="page-title">Teleological <span class="a">Perspectives</span></h1>
+    </div>
+    <p class="prose">The question of motive — why are these entities here? — generates several competing frameworks. None are mutually exclusive; the phenomenon may be multi-agent, with different species pursuing different agendas across long time scales simultaneously.</p>
+
+    <div class="panel">
+      <div class="panel-title">The Surveillance Model — Zoo Hypothesis</div>
+      <p class="prose">Humanity is being observed as part of a long-term sociological or biological study. UAPs function as automated probes or manned reconnaissance platforms monitoring human technological development — particularly nuclear capability. The "Zoo Hypothesis" (Ball, 1973) holds that advanced civilizations maintain deliberate non-contact policies to allow natural human development, intervening only when catastrophic threshold events like nuclear exchange are imminent. This elegantly explains both the persistent nuclear correlation and the non-contact policy maintained across all documented eras.</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">The Genetic Model — Hybridization and the Anunnaki</div>
+      <p class="prose">Earth has served as a site for genetic experimentation across millennia. Sitchin's Anunnaki narrative, based on Sumerian cuneiform texts, describes an extraterrestrial race that genetically engineered Homo sapiens as a labor force ~250,000 years ago — a timeline correlating with the known emergence of anatomically modern humans in the fossil record. Contemporary hybridization reports suggest human biological material is being harvested to supplement declining Grey genetics. This provides the most direct explanation for consistent medical examination content in abduction accounts.</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">The Spiritual Model — Galactic Federation</div>
+      <p class="prose">Nordic entities are presented as emissaries of a "Galactic Federation" aiming to guide humanity toward ecological sustainability before it destroys itself. Under this model, the progressive increase in UAP visibility and official disclosure constitutes graduated psychological preparation — systematically conditioning human civilization for formal contact at a pace the global population can absorb without catastrophic disruption.</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">The Fermi Paradox &amp; The Great Filter</div>
+      <p class="prose">The Fermi Paradox identifies the contradiction between the high mathematical probability of intelligent life — as expressed by the Drake Equation — and the apparent absence of detectable signals or open contact. Four competing resolutions: (1) The <strong style="color:var(--text)">Rare Earth Hypothesis</strong> — complex life is a profound improbability and humanity may be essentially alone. (2) The <strong style="color:var(--text)">Great Filter</strong> — civilizations inevitably destroy themselves at critical technological thresholds like nuclear weapons or AGI. (3) The <strong style="color:var(--text)">Dark Forest Theory</strong> (Liu Cixin) — the universe is hostile and civilizations stay silent to avoid aggressive predator species. (4) The <strong style="color:var(--text)">Technological Gap</strong> — advanced civilizations evolve beyond any technology our instruments can detect within decades of reaching our development level.</p>
+      <div class="callout" style="margin-top:12px;">The resolution of the "Great Silence" may not lie in detecting distant radio signals, but in acknowledging the objects already operating in our airspace.</div>
+    </div>
+    <button class="bm-btn" data-bm="teleology">☆ Bookmark</button>
+  </section>
+
+  <!-- ── 07 DATABASES ── -->
+  <section class="page" id="page-databases" data-title="Databases & Archives">
+    <div class="page-header">
+      <span class="page-num">07</span>
+      <h1 class="page-title">Databases &amp; <span class="a">Archives</span></h1>
+    </div>
+    <p class="prose">The study of UAPs rests on an expansive academic, governmental, and citizen-science bibliography. Catoe's 1969 Library of Congress bibliography cataloged over 1,600 items; Rasmussen's 1985 annotated bibliography added 250 more. Declassified archives now hold hundreds of thousands of pages. The following primary archives form the core corpus for rigorous longitudinal research.</p>
+
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Database / Archive</th><th>Scope</th><th>Key Content</th><th>Access</th></tr></thead>
+        <tbody>
+          <tr><td>NUFORC — National UFO Reporting Center</td><td>100,000+ reports</td><td>Global civilian sightings with shape data, full narrative accounts, and date/time metadata</td><td>nuforc.org</td></tr>
+          <tr><td>MUFON — Mutual UFO Network</td><td>70,000+ cases</td><td>Field-investigated reports with physical trace analysis, photographic evidence, and structured witness interviews</td><td>mufon.com</td></tr>
+          <tr><td>NARA Record Group 615</td><td>Growing</td><td>Declassified U.S. Government UAP records released under the 2024 National Defense Authorization Act</td><td>archives.gov</td></tr>
+          <tr><td>The Black Vault</td><td>342 MB compressed</td><td>FOIA-cleared CIA documents, Project Blue Book digitized files, DIA reports, historical military UAP records</td><td>theblackvault.com</td></tr>
+          <tr><td>AARO — All-domain Anomaly Resolution Office</td><td>1,600+ military</td><td>Multi-sensor military-grade UAP detections from 2021 to present, with full sensor metadata</td><td>aaro.mil</td></tr>
+          <tr><td>Library of Congress — Catoe Bibliography</td><td>1,600+ items</td><td>Comprehensive annotated catalog of academic and popular UAP literature (1969)</td><td>loc.gov</td></tr>
+          <tr><td>FBI's "The Vault"</td><td>Thousands of pages</td><td>Declassified FBI documents including Roswell-era memos, nuclear site reports, and Air Force intelligence correspondence</td><td>vault.fbi.gov</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="prose">This corpus demonstrates that the UAP phenomenon is not a collection of misidentifications but a substantive, enduring puzzle demanding sustained interdisciplinary attention from physics, biology, sociology, and cognitive science. The formal academic bibliography includes peer-reviewed papers from physicists and aerospace engineers — a fact rarely communicated in popular media coverage but fundamentally changing the epistemic status of the subject.</p>
+    <button class="bm-btn" data-bm="databases">☆ Bookmark</button>
+  </section>
+
+  <!-- ── 08 CONCLUSION ── -->
+  <section class="page" id="page-conclusion" data-title="Concluding Analysis">
+    <div class="page-header">
+      <span class="page-num">08</span>
+      <h1 class="page-title">Concluding <span class="a">Analysis</span></h1>
+    </div>
+    <p class="prose">The evidence synthesized across 3,500 years of documented observation and the modern institutional record suggests that the presence of non-human intelligence and advanced technology on Earth is a structural constant of human history rather than a modern cultural phenomenon. The recurring morphological patterns of craft — from the "silver shields" that panicked Alexander the Great's war elephants in 329 B.C. to the "tic-tac" objects tracked by U.S. Navy sensor suites in 2004 — represent a continuity of physical description that crosses all cultural, religious, and technological boundaries.</p>
+
+    <p class="prose">The consistent biological profiles of reported entities across cultures with no apparent cross-contamination — Greys in North America, Nordics in Scandinavia and Latin America, insectoids appearing independently on multiple continents — further indicates a multi-generational, potentially multi-civilizational, ongoing project of unknown ultimate purpose operating across a timescale that dwarfs any known human institution.</p>
+
+    <p class="prose">The technology on display, particularly its manipulation of space-time metrics and seamless transmedium fluidity, points to a mastery of physical laws representing a quantum leap in scientific understanding if successfully reverse-engineered. The U.S. government's own classified research confirms this — AATIP was funded precisely to attempt this reverse-engineering effort using the most sophisticated scientific expertise available. However, the persistent strategic interest these craft show in nuclear installations, military command infrastructure, and human reproductive biology suggests an agenda that is sophisticated, long-term, and not fully aligned with publicly stated human interests.</p>
+
+    <div class="callout cyan">As government transparency increases through AARO, the 2024 NDAA disclosure provisions, and ongoing congressional testimony from credentialed military whistleblowers — the move toward an evidence-based, data-driven understanding of UAPs will define the most consequential scientific and geopolitical challenge of the 21st century. The question is no longer whether something is here. It never was. The question now is: what comes next for humanity when that reality becomes impossible to publicly deny?</div>
+    <button class="bm-btn" data-bm="conclusion">☆ Bookmark</button>
+  </section>
+
+  <!-- ── 09 NOTES ── -->
+  <section class="page" id="page-notes" data-title="Field Notes & Bookmarks">
+    <div class="page-header">
+      <span class="page-num">09</span>
+      <h1 class="page-title">Field <span class="a">Notes</span></h1>
+    </div>
+    <p class="prose">Your personal research notes are saved automatically to your device after 3 seconds of idle time. They persist across sessions and are never transmitted anywhere — all data stays on your device in local storage.</p>
+    <div class="notes-box">
+      <div class="notes-head">✎ Personal Notes <span class="save-ind" id="save-ind">— not saved yet</span></div>
+      <textarea id="notes-ta" placeholder="Record your observations, hypotheses, cross-references…" aria-label="Research notes"></textarea>
+      <div class="notes-btns">
+        <button class="btn-g" id="btn-clear">Clear</button>
+        <button class="btn-p" id="btn-save">Save Notes</button>
+      </div>
+    </div>
+
+    <h2 class="sub" style="margin-top:28px;">★ Saved Bookmarks</h2>
+    <div id="bm-list"><p class="prose" style="color:var(--muted);">No bookmarks yet. Tap ☆ Bookmark at the bottom of any section.</p></div>
+  </section>
+
+</main><!-- /pages -->
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ── Service Worker ───────────────────────────── */
+if ('serviceWorker' in navigator)
+  window.addEventListener('load', () =>
+    navigator.serviceWorker.register('./sw.js').catch(()=>{})
+  );
+
+/* ── Star-field ───────────────────────────────── */
+(function(){
+  const cv=document.getElementById('starfield'),cx=cv.getContext('2d');
+  let W,H,stars=[];
+  const resize=()=>{W=cv.width=innerWidth;H=cv.height=innerHeight;};
+  const init=()=>{stars=Array.from({length:160},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.2+.2,a:Math.random(),da:(Math.random()-.5)*.007,vx:(Math.random()-.5)*.06,vy:(Math.random()-.5)*.03}));};
+  const draw=()=>{
+    cx.clearRect(0,0,W,H);
+    for(const s of stars){
+      s.a+=s.da;if(s.a<.05)s.da=Math.abs(s.da);if(s.a>.9)s.da=-Math.abs(s.da);
+      s.x=(s.x+s.vx+W)%W;s.y=(s.y+s.vy+H)%H;
+      cx.beginPath();cx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      cx.fillStyle=`rgba(180,255,230,${s.a*.55})`;cx.fill();
+    }
+    requestAnimationFrame(draw);
+  };
+  window.addEventListener('resize',()=>{resize();init();},{passive:true});
+  resize();init();draw();
+})();
+
+/* ── Toast ────────────────────────────────────── */
+const toastEl=document.getElementById('toast');
+let toastTm;
+function toast(msg,dur=2800){
+  toastEl.textContent=msg;toastEl.classList.add('show');
+  clearTimeout(toastTm);toastTm=setTimeout(()=>toastEl.classList.remove('show'),dur);
+}
+
+/* ── Page / navigation system ─────────────────── */
+const pages     = document.querySelectorAll('.page');
+const navItems  = document.querySelectorAll('.nav-item[data-page]');
+const topTitle  = document.getElementById('topbar-title');
+const K         = {PAGE:'uap_page',NOTES:'uap_notes',BM:'uap_bookmarks'};
+
+/* Declare drawer refs here so closeDrawer() inside showPage() can access them */
+const drawer   = document.getElementById('drawer');
+const overlay  = document.getElementById('drawer-overlay');
+const menuBtn  = document.getElementById('menu-btn');
+
+function showPage(id, save=true){
+  pages.forEach(p=>{
+    const active = p.id === 'page-'+id;
+    p.classList.toggle('active',active);
+    if(active) p.scrollTop=0;          // always scroll to top of new page
+  });
+  navItems.forEach(b=>b.classList.toggle('active',b.dataset.page===id));
+
+  const activePage = document.getElementById('page-'+id);
+  topTitle.textContent = activePage ? activePage.dataset.title : '';
+
+  if(save) localStorage.setItem(K.PAGE, id);
+  closeDrawer();
+}
+
+/* Restore last-viewed page on load */
+const lastPage = localStorage.getItem(K.PAGE) || 'overview';
+showPage(lastPage, false);
+
+navItems.forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+
+/* ── Drawer open / close ──────────────────────── */
+function openDrawer(){
+  drawer.classList.add('open');
+  overlay.classList.add('open');
+  menuBtn.classList.add('open');
+  menuBtn.setAttribute('aria-expanded','true');
+}
+function closeDrawer(){
+  drawer.classList.remove('open');
+  overlay.classList.remove('open');
+  menuBtn.classList.remove('open');
+  menuBtn.setAttribute('aria-expanded','false');
+}
+
+menuBtn.addEventListener('click',()=>drawer.classList.contains('open')?closeDrawer():openDrawer());
+overlay.addEventListener('click',closeDrawer);
+document.getElementById('drawer-close').addEventListener('click',closeDrawer);
+
+/* Swipe-right to close drawer */
+let touchStartX=0;
+drawer.addEventListener('touchstart',e=>{touchStartX=e.touches[0].clientX;},{passive:true});
+drawer.addEventListener('touchend',e=>{
+  if(e.changedTouches[0].clientX - touchStartX > 60) closeDrawer();
+},{passive:true});
+
+/* ── Search: scan all pages, jump to result ───── */
+const searchIn = document.getElementById('search-input');
+
+function clearHL(){
+  document.querySelectorAll('mark.hl').forEach(m=>m.replaceWith(document.createTextNode(m.textContent)));
+  document.getElementById('pages').normalize();
+}
+
+searchIn.addEventListener('input',()=>{
+  clearHL();
+  const q=searchIn.value.trim();
+  if(q.length<2) return;
+
+  const re=new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
+  const tw=document.createTreeWalker(document.getElementById('pages'),NodeFilter.SHOW_TEXT);
+  const hits=[]; let n;
+  while((n=tw.nextNode())){
+    if(['SCRIPT','STYLE','INPUT','TEXTAREA'].includes(n.parentElement?.tagName)) continue;
+    if(re.test(n.nodeValue)) hits.push(n);
+  }
+  hits.forEach(n=>{
+    const w=document.createElement('span');
+    w.innerHTML=n.nodeValue.replace(re,'<mark class="hl">$1</mark>');
+    n.parentNode.replaceChild(w,n);
+  });
+
+  // Jump to the page containing the first hit
+  const first=document.querySelector('mark.hl');
+  if(first){
+    const parentPage=first.closest('.page');
+    if(parentPage){
+      const pageId=parentPage.id.replace('page-','');
+      showPage(pageId);
+      setTimeout(()=>first.scrollIntoView({behavior:'smooth',block:'center'}),80);
+    }
+  }
+});
+
+/* Clear search when drawer closes */
+function onDrawerClose(){ searchIn.value=''; clearHL(); }
+menuBtn.addEventListener('click',()=>{ if(!drawer.classList.contains('open')) onDrawerClose(); });
+overlay.addEventListener('click',onDrawerClose);
+
+/* ── Notes ────────────────────────────────────── */
+const ta=document.getElementById('notes-ta');
+const saveInd=document.getElementById('save-ind');
+
+const existing=localStorage.getItem(K.NOTES);
+if(existing){ ta.value=existing; saveInd.textContent='— loaded ✓'; saveInd.classList.add('saved'); }
+
+function saveNotes(){
+  localStorage.setItem(K.NOTES,ta.value);
+  saveInd.textContent='— saved ✓'; saveInd.classList.add('saved');
+  toast('✓ Notes saved to your device');
+}
+let autoTm;
+ta.addEventListener('input',()=>{
+  saveInd.textContent='— unsaved…'; saveInd.classList.remove('saved');
+  clearTimeout(autoTm); autoTm=setTimeout(saveNotes,3000);
+});
+document.getElementById('btn-save').addEventListener('click',saveNotes);
+document.getElementById('btn-clear').addEventListener('click',()=>{
+  if(!confirm('Clear all notes? This cannot be undone.')) return;
+  ta.value=''; localStorage.removeItem(K.NOTES);
+  saveInd.textContent='— cleared'; saveInd.classList.remove('saved');
+  toast('Notes cleared');
+});
+
+/* ── Bookmarks ────────────────────────────────── */
+const SEC={overview:'◈ Mission Brief',timeline:'⌛ Longitudinal Chronology',entities:'👁 Entity Taxonomy',propulsion:'⚛ Propulsion & Technology',geospatial:'⬡ Geospatial Patterns',teleology:'◎ Teleological Perspectives',databases:'⬛ Databases & Archives',conclusion:'◇ Concluding Analysis'};
+const getBM=()=>JSON.parse(localStorage.getItem(K.BM)||'[]');
+const saveBM=a=>localStorage.setItem(K.BM,JSON.stringify(a));
+
+function renderBM(){
+  const list=document.getElementById('bm-list'),arr=getBM();
+  list.innerHTML=arr.length
+    ? arr.map(id=>`<div class="bm-item"><span>${SEC[id]||id}</span><a onclick="showPage('${id}');return false;" href="#">→ Jump</a><button onclick="removeBM('${id}')" aria-label="Remove">✕</button></div>`).join('')
+    : '<p class="prose" style="color:var(--muted);">No bookmarks yet. Tap ☆ Bookmark at the bottom of any section.</p>';
+  document.querySelectorAll('.bm-btn').forEach(b=>{
+    const on=arr.includes(b.dataset.bm);
+    b.textContent=on?'★ Bookmarked':'☆ Bookmark';
+    b.classList.toggle('on',on);
+  });
+}
+window.removeBM=id=>{saveBM(getBM().filter(b=>b!==id));renderBM();toast('Bookmark removed');};
+window.showPage=showPage; // expose for bookmark jump links
+
+document.querySelectorAll('.bm-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const arr=getBM(),id=b.dataset.bm;
+    if(arr.includes(id)){saveBM(arr.filter(x=>x!==id));toast('Bookmark removed');}
+    else{saveBM([...arr,id]);toast(`★ "${SEC[id]}" bookmarked`);}
+    renderBM();
+  });
+});
+renderBM();
+
+/* ── Install banner ───────────────────────────── */
+const banner=document.getElementById('install-banner');
+const btnInst=document.getElementById('btn-install');
+const btnDism=document.getElementById('btn-dismiss');
+let deferred=null;
+const showBanner=()=>{banner.style.display='flex';};
+const hideBanner=()=>{banner.style.display='none';};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;showBanner();});
+window.addEventListener('appinstalled',()=>{hideBanner();deferred=null;toast('✓ UAP Database installed!');});
+const isStandalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+if(!isStandalone) setTimeout(()=>{showBanner();if(!deferred)btnInst.textContent='📲 How to Install';},900);
+btnInst.addEventListener('click',async()=>{
+  if(deferred){deferred.prompt();const{outcome}=await deferred.userChoice;if(outcome==='accepted')toast('Installing…');deferred=null;hideBanner();}
+  else toast('Tap Share → "Add to Home Screen" in your browser',5000);
+});
+btnDism.addEventListener('click',hideBanner);
+</script>
+</body>
+</html>
